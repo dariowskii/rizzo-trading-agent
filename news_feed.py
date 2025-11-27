@@ -42,7 +42,9 @@ def fetch_latest_news(max_chars: int = 4000) -> str:
             summary_raw = item.findtext("description") or ""
 
             summary = _strip_html_tags(summary_raw)
-            summary = re.sub(r"The post .*? appeared first on .*", "", summary, flags=re.IGNORECASE).strip()
+            summary = re.sub(
+                r"The post .*? appeared first on .*", "", summary, flags=re.IGNORECASE
+            ).strip()
 
             formatted_time = pub_date_raw
             if pub_date_raw:
@@ -72,7 +74,9 @@ def fetch_latest_news(max_chars: int = 4000) -> str:
                 continue
 
             existing_text = "\n".join(entries)
-            candidate_text = f"{existing_text}\n{entry_text}" if existing_text else entry_text
+            candidate_text = (
+                f"{existing_text}\n{entry_text}" if existing_text else entry_text
+            )
             if len(candidate_text) > max_chars:
                 remaining = max_chars - len(existing_text)
                 if existing_text:

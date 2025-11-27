@@ -1,6 +1,6 @@
 import pandas as pd
 import ta
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from typing import Dict, List, Tuple
 
 from hyperliquid.info import Info
@@ -36,7 +36,7 @@ class CryptoTechnicalAnalysisHL:
         Restituisce una stringa con i volumi totali di bid e ask per un ticker (es. 'btc-usd').
         Usa Info.l2_snapshot() dal wrapper ufficiale Hyperliquid.
         """
-        coin = ticker.split('-')[0].upper()  # es. "BTC" da "btc-usd"
+        coin = ticker.split("-")[0].upper()  # es. "BTC" da "btc-usd"
 
         try:
             orderbook = self.info.l2_snapshot(coin)
@@ -182,9 +182,7 @@ class CryptoTechnicalAnalysisHL:
         longer_term["atr_14"] = self.calculate_atr(
             longer_term["high"], longer_term["low"], longer_term["close"], 14
         )
-        macd_15m_long, _, macd_diff_15m_long = self.calculate_macd(
-            longer_term["close"]
-        )
+        macd_15m_long, _, macd_diff_15m_long = self.calculate_macd(longer_term["close"])
         longer_term["macd"] = macd_diff_15m_long
         longer_term["rsi_14"] = self.calculate_rsi(longer_term["close"], 14)
 
@@ -213,7 +211,6 @@ class CryptoTechnicalAnalysisHL:
         result = {
             "ticker": ticker,
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
-            
             "current": {
                 "price": current_15m["close"],
                 "ema20": current_15m["ema_20"],
@@ -222,13 +219,11 @@ class CryptoTechnicalAnalysisHL:
             },
             "volume": self.get_orderbook_volume(ticker),
             "pivot_points": pivot_points,
-
             "derivatives": {
                 "open_interest_latest": oi_data["latest"],
                 "open_interest_average": oi_data["average"],
                 "funding_rate": funding_rate,
             },
-
             "intraday": {
                 "mid_prices": last_10_15m["close"].tolist(),
                 "ema_20": last_10_15m["ema_20"].tolist(),
@@ -236,7 +231,6 @@ class CryptoTechnicalAnalysisHL:
                 "rsi_7": last_10_15m["rsi_7"].tolist(),
                 "rsi_14": last_10_15m["rsi_14"].tolist(),
             },
-
             "longer_term_15m": {
                 "ema_20_current": current_longer["ema_20"],
                 "ema_50_current": current_longer["ema_50"],
@@ -253,7 +247,7 @@ class CryptoTechnicalAnalysisHL:
     def format_output(self, data: Dict) -> str:
         output = f"\n<{data['ticker']}_data>\n"
         output += f"Timestamp: {data['timestamp']} (UTC) (Hyperliquid, 15m)\n"
-        output += f"\n"
+        output += "\n"
 
         curr = data["current"]
         output += (
@@ -273,9 +267,7 @@ class CryptoTechnicalAnalysisHL:
         )
 
         deriv = data["derivatives"]
-        output += (
-            f"In addition, here is the latest {data['ticker']} funding data on Hyperliquid:\n"
-        )
+        output += f"In addition, here is the latest {data['ticker']} funding data on Hyperliquid:\n"
         output += (
             f"Open Interest (placeholder): Latest: {deriv['open_interest_latest']:.2f} "
             f"Average: {deriv['open_interest_average']:.2f}\n"

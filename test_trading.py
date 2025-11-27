@@ -1,30 +1,21 @@
 from hyperliquid_trader import HyperLiquidTrader
-import os
-from dotenv import load_dotenv
+from config import settings
 import json
-import time
-
-load_dotenv()
 
 # -------------------------------------------------------------------
 #                    CONFIG PANEL
 # -------------------------------------------------------------------
-TESTNET = True   # True = testnet, False = mainnet (occhio!)
-VERBOSE = True    # stampa informazioni extra
 
-PRIVATE_KEY = os.getenv("PRIVATE_KEY")
-WALLET_ADDRESS = os.getenv("WALLET_ADDRESS")
-
-if not PRIVATE_KEY or not WALLET_ADDRESS:
+if not settings.PRIVATE_KEY or not settings.WALLET_ADDRESS:
     raise RuntimeError("PRIVATE_KEY o WALLET_ADDRESS mancanti nel .env")
 
 # -------------------------------------------------------------------
 #                    INIT BOT
 # -------------------------------------------------------------------
 bot = HyperLiquidTrader(
-    secret_key=PRIVATE_KEY,
-    account_address=WALLET_ADDRESS,
-    testnet=TESTNET
+    secret_key=settings.PRIVATE_KEY,
+    account_address=settings.WALLET_ADDRESS,
+    testnet=settings.TESTNET,
 )
 
 bot.debug_symbol_limits("BTC")
@@ -34,12 +25,16 @@ print(f"🔧 Leva corrente per BTC: {bot.get_current_leverage('BTC')}x")
 
 # Dopo l'apertura della posizione
 status = bot.get_account_status()
-if status['open_positions']:
-    pos = status['open_positions'][0]
-    print(f"📊 Posizione aperta: {pos['size']} {pos['symbol']} con leva {pos.get('leverage', 'N/A')}")
+if status["open_positions"]:
+    pos = status["open_positions"][0]
+    print(
+        f"📊 Posizione aperta: {pos['size']} {pos['symbol']} con leva {pos.get('leverage', 'N/A')}"
+    )
+
 
 def pretty(obj):
     return json.dumps(obj, indent=2)
+
 
 print(bot.get_account_status())
 print("\n---------------------------------------------------")
@@ -55,7 +50,7 @@ signal_open = {
     "direction": "long",
     "target_portion_of_balance": 0.05,
     "leverage": 2,
-    "reason": "Test apertura posizione long"
+    "reason": "Test apertura posizione long",
 }
 
 print("📌 TEST 1 — OPEN ORDER (BTC LONG)")

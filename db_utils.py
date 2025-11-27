@@ -1,6 +1,5 @@
 from __future__ import annotations
 import json
-import os
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -8,16 +7,13 @@ from typing import Any, Dict, List, Optional
 import traceback
 import psycopg2
 from psycopg2.extras import Json
-from dotenv import load_dotenv
+from config import settings
 
 # Import opzionale di numpy per gestire tipi np.float64 / np.int64, ecc.
 try:  # pragma: no cover - se numpy non è installato non è un problema
     import numpy as np  # type: ignore
 except Exception:  # pragma: no cover
     np = None  # type: ignore
-
-load_dotenv()
-
 
 
 @dataclass
@@ -32,7 +28,7 @@ def get_db_config() -> DBConfig:
     export DATABASE_URL="postgresql://user:password@localhost:5432/trading_db"
     """
 
-    dsn = os.getenv("DATABASE_URL")
+    dsn = settings.DATABASE_URL
     if not dsn:
         raise RuntimeError(
             "DATABASE_URL non impostata. Imposta la variabile d'ambiente, "
@@ -278,7 +274,6 @@ END$$;
 """
 
 
-
 def init_db() -> None:
     """Crea le tabelle necessarie nel database se non esistono.
 
@@ -410,7 +405,6 @@ def log_error(
                 ),
             )
         conn.commit()
-
 
 
 def log_account_status(account_status: Dict[str, Any]) -> int:
@@ -565,7 +559,11 @@ def log_bot_operation(
             context_id = cur.fetchone()[0]
             if indicators is not None:
                 for indicator in indicators:
-                    indicators_norm = _normalize_json_arg(indicator) if indicator is not None else None
+                    indicators_norm = (
+                        _normalize_json_arg(indicator)
+                        if indicator is not None
+                        else None
+                    )
 
                     # 2) Dettagli per tipo di input, se presenti
                     if indicators_norm is not None:
@@ -585,7 +583,9 @@ def log_bot_operation(
                                         item.update(data)
                                         indicator_items.append(item)
                         elif isinstance(indicators_norm, list):
-                            indicator_items = [x for x in indicators_norm if isinstance(x, dict)]
+                            indicator_items = [
+                                x for x in indicators_norm if isinstance(x, dict)
+                            ]
 
                         for item in indicator_items:
                             ticker = item.get("ticker")
@@ -612,7 +612,9 @@ def log_bot_operation(
                             volume_ask = None
                             if isinstance(volume_str, str) and "Bid Vol" in volume_str:
                                 try:
-                                    parts = volume_str.replace("Bid Vol:", "").split("Ask Vol:")
+                                    parts = volume_str.replace("Bid Vol:", "").split(
+                                        "Ask Vol:"
+                                    )
                                     bid_str = parts[0].strip().strip(",")
                                     ask_str = parts[1].strip()
                                     volume_bid = float(bid_str)
@@ -682,8 +684,12 @@ def log_bot_operation(
                                     _to_plain_number(pivot.get("s2")),
                                     _to_plain_number(pivot.get("r1")),
                                     _to_plain_number(pivot.get("r2")),
-                                    _to_plain_number(derivatives.get("open_interest_latest")),
-                                    _to_plain_number(derivatives.get("open_interest_average")),
+                                    _to_plain_number(
+                                        derivatives.get("open_interest_latest")
+                                    ),
+                                    _to_plain_number(
+                                        derivatives.get("open_interest_average")
+                                    ),
                                     _to_plain_number(derivatives.get("funding_rate")),
                                     _to_plain_number(lt15.get("ema_20_current")),
                                     _to_plain_number(lt15.get("ema_50_current")),
@@ -691,17 +697,31 @@ def log_bot_operation(
                                     _to_plain_number(lt15.get("atr_14_current")),
                                     _to_plain_number(lt15.get("volume_current")),
                                     _to_plain_number(lt15.get("volume_average")),
-                                    Json(_normalize_for_json(intraday.get("mid_prices"))) if intraday.get("mid_prices") is not None else None,
-                                    Json(_normalize_for_json(intraday.get("ema_20"))) if intraday.get("ema_20") is not None else None,
-                                    Json(_normalize_for_json(intraday.get("macd"))) if intraday.get("macd") is not None else None,
-                                    Json(_normalize_for_json(intraday.get("rsi_7"))) if intraday.get("rsi_7") is not None else None,
-                                    Json(_normalize_for_json(intraday.get("rsi_14"))) if intraday.get("rsi_14") is not None else None,
-                                    Json(_normalize_for_json(lt15.get("macd_series"))) if lt15.get("macd_series") is not None else None,
-                                    Json(_normalize_for_json(lt15.get("rsi_14_series"))) if lt15.get("rsi_14_series") is not None else None,
+                                    Json(
+                                        _normalize_for_json(intraday.get("mid_prices"))
+                                    )
+                                    if intraday.get("mid_prices") is not None
+                                    else None,
+                                    Json(_normalize_for_json(intraday.get("ema_20")))
+                                    if intraday.get("ema_20") is not None
+                                    else None,
+                                    Json(_normalize_for_json(intraday.get("macd")))
+                                    if intraday.get("macd") is not None
+                                    else None,
+                                    Json(_normalize_for_json(intraday.get("rsi_7")))
+                                    if intraday.get("rsi_7") is not None
+                                    else None,
+                                    Json(_normalize_for_json(intraday.get("rsi_14")))
+                                    if intraday.get("rsi_14") is not None
+                                    else None,
+                                    Json(_normalize_for_json(lt15.get("macd_series")))
+                                    if lt15.get("macd_series") is not None
+                                    else None,
+                                    Json(_normalize_for_json(lt15.get("rsi_14_series")))
+                                    if lt15.get("rsi_14_series") is not None
+                                    else None,
                                 ),
                             )
-
-
 
             if news_text:
                 cur.execute(
@@ -729,7 +749,6 @@ def log_bot_operation(
                     (context_id, value, classification, ts_val, Json(sentiment_norm)),
                 )
 
-
             if forecasts_norm is not None:
                 forecast_items: List[Dict[str, Any]] = []
                 if isinstance(forecasts_norm, list):
@@ -745,7 +764,9 @@ def log_bot_operation(
                     lower = f.get("Limite Inferiore") or f.get("lower_bound")
                     upper = f.get("Limite Superiore") or f.get("upper_bound")
                     change_pct = f.get("Variazione %") or f.get("change_pct")
-                    ts_raw = f.get("Timestamp Previsione") or f.get("forecast_timestamp")
+                    ts_raw = f.get("Timestamp Previsione") or f.get(
+                        "forecast_timestamp"
+                    )
                     try:
                         ts_val = int(ts_raw) if ts_raw is not None else None
                     except Exception:
@@ -784,7 +805,6 @@ def log_bot_operation(
                         ),
                     )
 
-
             # 3) Operazione del bot collegata al contesto
             cur.execute(
                 """
@@ -817,8 +837,6 @@ def log_bot_operation(
     return op_id
 
 
-
-
 # =====================
 # Funzioni di lettura (facoltative ma utili)
 # =====================
@@ -841,7 +859,6 @@ def get_latest_account_snapshot() -> Optional[Dict[str, Any]]:
             if not row:
                 return None
             return row[0]
-
 
 
 def get_recent_bot_operations(limit: int = 50) -> List[Dict[str, Any]]:

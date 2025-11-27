@@ -1,4 +1,3 @@
-import json
 from decimal import Decimal, ROUND_DOWN
 from typing import Dict, Any
 
@@ -36,7 +35,7 @@ class HyperLiquidTrader:
     def _to_hl_size(self, size_decimal: Decimal) -> str:
         # HL accetta max 8 decimali
         size_clamped = size_decimal.quantize(Decimal("0.00000001"), rounding=ROUND_DOWN)
-        return format(size_clamped, "f")   # HL vuole stringa decimale perfetta
+        return format(size_clamped, "f")  # HL vuole stringa decimale perfetta
 
     # ----------------------------------------------------------------------
     #                            VALIDAZIONE INPUT
@@ -98,51 +97,55 @@ class HyperLiquidTrader:
         """Ottieni info sulla leva corrente per un simbolo"""
         try:
             user_state = self.info.user_state(self.account_address)
-            
+
             # Cerca nelle posizioni aperte
-            for position in user_state.get('assetPositions', []):
-                pos = position.get('position', {})
-                coin = pos.get('coin', '')
+            for position in user_state.get("assetPositions", []):
+                pos = position.get("position", {})
+                coin = pos.get("coin", "")
                 if coin == symbol:
-                    leverage_info = pos.get('leverage', {})
+                    leverage_info = pos.get("leverage", {})
                     return {
-                        'value': leverage_info.get('value', 0),
-                        'type': leverage_info.get('type', 'unknown'),
-                        'coin': coin
+                        "value": leverage_info.get("value", 0),
+                        "type": leverage_info.get("type", "unknown"),
+                        "coin": coin,
                     }
-            
+
             # Se non c'è posizione aperta, controlla cross leverage default
-            cross_leverage = user_state.get('crossLeverage', 20)
+            cross_leverage = user_state.get("crossLeverage", 20)
             return {
-                'value': cross_leverage,
-                'type': 'cross',
-                'coin': symbol,
-                'note': 'No open position, showing account default'
+                "value": cross_leverage,
+                "type": "cross",
+                "coin": symbol,
+                "note": "No open position, showing account default",
             }
-            
+
         except Exception as e:
             print(f"Errore ottenendo leva corrente: {e}")
-            return {'value': 20, 'type': 'unknown', 'error': str(e)}
+            return {"value": 20, "type": "unknown", "error": str(e)}
 
-    def set_leverage_for_symbol(self, symbol: str, leverage: int, is_cross: bool = True) -> Dict[str, Any]:
+    def set_leverage_for_symbol(
+        self, symbol: str, leverage: int, is_cross: bool = True
+    ) -> Dict[str, Any]:
         """Imposta la leva per un simbolo specifico usando il metodo corretto"""
         try:
-            print(f"🔧 Impostando leva {leverage}x per {symbol} ({'cross' if is_cross else 'isolated'} margin)")
-            
+            print(
+                f"🔧 Impostando leva {leverage}x per {symbol} ({'cross' if is_cross else 'isolated'} margin)"
+            )
+
             # Usa il metodo update_leverage con i parametri corretti
             result = self.exchange.update_leverage(
-                leverage=leverage,      # int
-                name=symbol,           # str - nome del simbolo come "BTC"
-                is_cross=is_cross      # bool
+                leverage=leverage,  # int
+                name=symbol,  # str - nome del simbolo come "BTC"
+                is_cross=is_cross,  # bool
             )
-            
-            if result.get('status') == 'ok':
+
+            if result.get("status") == "ok":
                 print(f"✅ Leva impostata con successo a {leverage}x per {symbol}")
             else:
                 print(f"⚠️ Risposta dall'exchange: {result}")
-                
+
             return result
-            
+
         except Exception as e:
             print(f"❌ Errore impostando leva per {symbol}: {e}")
             return {"status": "error", "error": str(e)}
@@ -174,16 +177,19 @@ class HyperLiquidTrader:
         leverage_result = self.set_leverage_for_symbol(
             symbol=symbol,
             leverage=leverage,
-            is_cross=True  # Puoi cambiare in False per isolated margin
+            is_cross=True,  # Puoi cambiare in False per isolated margin
         )
-        
-        if leverage_result.get('status') != 'ok':
-            print(f"⚠️ Attenzione: impostazione leva potrebbe aver avuto problemi: {leverage_result}")
-        
+
+        if leverage_result.get("status") != "ok":
+            print(
+                f"⚠️ Attenzione: impostazione leva potrebbe aver avuto problemi: {leverage_result}"
+            )
+
         # Piccola pausa per assicurarsi che la leva sia applicata
         import time
+
         time.sleep(0.5)
-        
+
         # Verifica la leva attuale dopo l'aggiornamento
         current_leverage_info = self.get_current_leverage(symbol)
         print(f"📊 Leva attuale per {symbol}: {current_leverage_info}")
@@ -210,7 +216,7 @@ class HyperLiquidTrader:
             if perp["name"] == symbol:
                 symbol_info = perp
                 break
-        
+
         if not symbol_info:
             raise RuntimeError(f"Symbol {symbol} non trovato nella meta universe")
 
@@ -221,7 +227,9 @@ class HyperLiquidTrader:
 
         # Verifica che la leva richiesta non superi il massimo
         if leverage > max_leverage:
-            print(f"⚠️ Leva richiesta ({leverage}) supera il massimo per {symbol} ({max_leverage})")
+            print(
+                f"⚠️ Leva richiesta ({leverage}) supera il massimo per {symbol} ({max_leverage})"
+            )
 
         # Arrotonda secondo i decimali permessi
         quantizer = Decimal(10) ** -sz_decimals
@@ -230,16 +238,18 @@ class HyperLiquidTrader:
         # Verifica che sia sopra il minimo
         if size_decimal < min_size:
             print(f"⚠️ Size calcolata ({size_decimal}) < minima richiesta ({min_size})")
-            print(f"   Raw size: {raw_size}, Balance: {balance_usd}, Portion: {portion}, Leverage: {leverage}")
+            print(
+                f"   Raw size: {raw_size}, Balance: {balance_usd}, Portion: {portion}, Leverage: {leverage}"
+            )
             print(f"   Notional: {notional}, Mark price: {mark_px}")
-            
+
             # Usa direttamente il minimum size
             size_decimal = min_size
 
         # Converti a float per l'API
         size_float = float(size_decimal)
 
-        is_buy = (direction == "long")
+        is_buy = direction == "long"
 
         print(
             f"\n[HyperLiquidTrader] Market {'BUY' if is_buy else 'SELL'} "
@@ -249,13 +259,7 @@ class HyperLiquidTrader:
             f"  🎯 Leva target: {leverage}x\n"
         )
 
-        res = self.exchange.market_open(
-            symbol,
-            is_buy,
-            size_float,
-            None,
-            0.01
-        )
+        res = self.exchange.market_open(symbol, is_buy, size_float, None, 0.01)
 
         return res
 
@@ -271,7 +275,7 @@ class HyperLiquidTrader:
 
         # Gestisci il formato corretto dei dati
         asset_positions = data.get("assetPositions", [])
-        
+
         for p in asset_positions:
             # Estrai la posizione dal formato corretto
             if isinstance(p, dict) and "position" in p:
@@ -281,10 +285,10 @@ class HyperLiquidTrader:
                 # Se il formato è diverso, prova ad adattarti
                 pos = p
                 coin = p.get("coin", p.get("symbol", ""))
-                
+
             if not pos or not coin:
                 continue
-                
+
             size = float(pos.get("szi", 0))
             if size == 0:
                 continue
@@ -294,27 +298,29 @@ class HyperLiquidTrader:
 
             # Calcola P&L
             pnl = (mark - entry) * size
-            
+
             # Estrai info sulla leva
             leverage_info = pos.get("leverage", {})
             leverage_value = leverage_info.get("value", "N/A")
             leverage_type = leverage_info.get("type", "unknown")
 
-            positions.append({
-                "symbol": coin,
-                "side": "long" if size > 0 else "short",
-                "size": abs(size),
-                "entry_price": entry,
-                "mark_price": mark,
-                "pnl_usd": round(pnl, 4),
-                "leverage": f"{leverage_value}x ({leverage_type})"
-            })
+            positions.append(
+                {
+                    "symbol": coin,
+                    "side": "long" if size > 0 else "short",
+                    "size": abs(size),
+                    "entry_price": entry,
+                    "mark_price": mark,
+                    "pnl_usd": round(pnl, 4),
+                    "leverage": f"{leverage_value}x ({leverage_type})",
+                }
+            )
 
         return {
             "balance_usd": balance,
             "open_positions": positions,
         }
-    
+
     # ----------------------------------------------------------------------
     #                           UTILITY DEBUG
     # ----------------------------------------------------------------------
@@ -322,11 +328,11 @@ class HyperLiquidTrader:
         """Mostra i limiti di trading per un simbolo o tutti"""
         print("\n📊 LIMITI TRADING HYPERLIQUID")
         print("-" * 60)
-        
+
         for perp in self.meta["universe"]:
             if symbol and perp["name"] != symbol:
                 continue
-                
+
             print(f"\nSymbol: {perp['name']}")
             print(f"  Min Size: {perp.get('minSz', 'N/A')}")
             print(f"  Size Decimals: {perp.get('szDecimals', 'N/A')}")

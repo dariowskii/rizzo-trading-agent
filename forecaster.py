@@ -1,10 +1,12 @@
 import pandas as pd
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from prophet import Prophet
 from hyperliquid.info import Info
 from hyperliquid.utils import constants
 import warnings
-warnings.filterwarnings('ignore')
+
+warnings.filterwarnings("ignore")
+
 
 class HyperliquidForecaster:
     def __init__(self, testnet: bool = True):
@@ -14,14 +16,11 @@ class HyperliquidForecaster:
 
     def _fetch_candles(self, coin: str, interval: str, limit: int) -> pd.DataFrame:
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-        interval_ms = {"15m": 15*60_000, "1h": 60*60_000}[interval]
+        interval_ms = {"15m": 15 * 60_000, "1h": 60 * 60_000}[interval]
         start_ms = now_ms - limit * interval_ms
 
         data = self.info.candles_snapshot(
-            name=coin,
-            interval=interval,
-            startTime=start_ms,
-            endTime=now_ms
+            name=coin, interval=interval, startTime=start_ms, endTime=now_ms
         )
 
         if not data:
@@ -61,40 +60,48 @@ class HyperliquidForecaster:
                 try:
                     forecast_data, last_price = self.forecast(coin, interval)
                     fc = forecast_data.iloc[0]
-                    
+
                     # Calcola la variazione percentuale
                     variazione_pct = ((fc["yhat"] - last_price) / last_price) * 100
-                    
+
                     # Determina il timeframe in italiano
-                    timeframe = "Prossimi 15 Minuti" if interval == "15m" else "Prossima Ora"
-                    
-                    results.append({
-                        "Ticker": coin,
-                        "Timeframe": timeframe,
-                        "Ultimo Prezzo": round(last_price, 2),
-                        "Previsione": round(fc["yhat"], 2),
-                        "Limite Inferiore": round(fc["yhat_lower"], 2),
-                        "Limite Superiore": round(fc["yhat_upper"], 2),
-                        "Variazione %": round(variazione_pct, 2),
-                        "Timestamp Previsione": fc["ds"]
-                    })
+                    timeframe = (
+                        "Prossimi 15 Minuti" if interval == "15m" else "Prossima Ora"
+                    )
+
+                    results.append(
+                        {
+                            "Ticker": coin,
+                            "Timeframe": timeframe,
+                            "Ultimo Prezzo": round(last_price, 2),
+                            "Previsione": round(fc["yhat"], 2),
+                            "Limite Inferiore": round(fc["yhat_lower"], 2),
+                            "Limite Superiore": round(fc["yhat_upper"], 2),
+                            "Variazione %": round(variazione_pct, 2),
+                            "Timestamp Previsione": fc["ds"],
+                        }
+                    )
                 except Exception as e:
-                    results.append({
-                        "Ticker": coin,
-                        "Timeframe": "Prossimi 15 Minuti" if interval == "15m" else "Prossima Ora",
-                        "Ultimo Prezzo": None,
-                        "Previsione": None,
-                        "Limite Inferiore": None,
-                        "Limite Superiore": None,
-                        "Variazione %": None,
-                        "Timestamp Previsione": None,
-                        "error": str(e)
-                    })
+                    results.append(
+                        {
+                            "Ticker": coin,
+                            "Timeframe": "Prossimi 15 Minuti"
+                            if interval == "15m"
+                            else "Prossima Ora",
+                            "Ultimo Prezzo": None,
+                            "Previsione": None,
+                            "Limite Inferiore": None,
+                            "Limite Superiore": None,
+                            "Variazione %": None,
+                            "Timestamp Previsione": None,
+                            "error": str(e),
+                        }
+                    )
         return results
 
     def get_predictions_summary(self) -> pd.DataFrame:
         """Restituisce un DataFrame con il riepilogo delle previsioni (compatibile con il vecchio script)"""
-        if not hasattr(self, '_last_results'):
+        if not hasattr(self, "_last_results"):
             return pd.DataFrame()
         return pd.DataFrame(self._last_results)
 
@@ -102,26 +109,28 @@ class HyperliquidForecaster:
         """Metodo principale compatibile con il vecchio script"""
         self._last_results = self.forecast_many(tickers, intervals=("15m", "1h"))
         df = pd.DataFrame(self._last_results)
-        
+
         # Rimuovi la colonna error se presente
-        if 'error' in df.columns:
-            df = df.drop('error', axis=1)
-            
+        if "error" in df.columns:
+            df = df.drop("error", axis=1)
+
         return df.to_string(index=False)
 
+
 # Funzione helper per mantenere compatibilità con il vecchio script
-def get_hyperliquid_forecasts(tickers=['BTC', 'ETH', 'SOL'], testnet=True):
+def get_hyperliquid_forecasts(tickers=["BTC", "ETH", "SOL"], testnet=True):
     forecaster = HyperliquidForecaster(testnet=testnet)
     return forecaster.get_crypto_forecasts(tickers)
 
-def get_crypto_forecasts(tickers=['BTC', 'ETH', 'SOL'], testnet=True):
+
+def get_crypto_forecasts(tickers=["BTC", "ETH", "SOL"], testnet=True):
     try:
-        forecaster = HyperliquidForecaster(testnet=True)
-        results = forecaster.forecast_many(["BTC", "ETH", "SOL"])
-        
+        forecaster = HyperliquidForecaster(testnet=testnet)
+        results = forecaster.forecast_many(tickers)
+
         # Stampa il riepilogo come DataFrame
         df = pd.DataFrame(results)
-        return df.to_string(index=False), df.to_json(orient='records')
+        return df.to_string(index=False), df.to_json(orient="records")
     except:
         return None, None
 
